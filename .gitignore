@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.env
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+.turbo/
+.prisma/
+coverage/
+*.log
+
+# Seguridad — nunca subir esto
+.env.local
+.env.production
+**/cookies/
+**/*.key
+.env.backup
+.env.backup
+.env.backup
+.env

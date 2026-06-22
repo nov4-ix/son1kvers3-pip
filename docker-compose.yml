@@ -1,0 +1,146 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# SON1KVERS3 — Docker Compose
+# Sistema Operativo Creativo para Artistas
+# ─────────────────────────────────────────────────────────────────────────────
+# Servicios:
+#   orchestrator  — API principal Node/TypeScript (Fastify) — :3000
+#   music-service — Audio generation & mastering (Python/FastAPI) — :8001
+#   voice-service — TTS & Voice Cloning (Python/FastAPI) — :8002
+#   postgres      — Base de datos relacional
+#   redis         — Cache y pub/sub para eventos de agentes
+# ─────────────────────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+networks:
+  son1kverse:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  music_outputs:
+  voice_outputs:
+
+services:
+
+  # ─── Postgres ───────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: son1kverse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-son1kverse_dev}
+      POSTGRES_DB: son1kverse
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - son1kverse
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U son1kverse"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - son1kverse
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─── Music Service ──────────────────────────────────────────────────────────
+  music-service:
+    build:
+      context: ./services/music
+      dockerfile: Dockerfile
+    image: son1kverse/music-service:latest
+    restart: unless-stopped
+    environment:
+      DEFAULT_PROVIDER: ${DEFAULT_MUSIC_PROVIDER:-ace_step}
+      FAL_KEY: ${FAL_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PIPELINE_ENABLED: "true"
+      MAX_DURATION: "360"
+    volumes:
+      - music_outputs:/app/outputs
+    ports:
+      - "8001:8001"
+    networks:
+      - son1kverse
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ─── Voice Service ──────────────────────────────────────────────────────────
+  voice-service:
+    build:
+      context: ./services/voice
+      dockerfile: Dockerfile
+    image: son1kverse/voice-service:latest
+    restart: unless-stopped
+    environment:
+      DEFAULT_VOICE_PROVIDER: ${DEFAULT_VOICE_PROVIDER:-elevenlabs}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      HUGGINGFACE_API_KEY: ${HUGGINGFACE_API_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - voice_outputs:/app/outputs
+    ports:
+      - "8002:8002"
+    networks:
+      - son1kverse
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # ─── Orchestrator (Node/TypeScript) ─────────────────────────────────────────
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: son1kverse/orchestrator:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      music-service:
+        condition: service_healthy
+      voice-service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: "3000"
+      DATABASE_URL: postgresql://son1kverse:${POSTGRES_PASSWORD:-son1kverse_dev}@postgres:5432/son1kverse
+      REDIS_URL: redis://redis:6379
+      MUSIC_SERVICE_URL: http://music-service:8001
+      VOICE_SERVICE_URL: http://voice-service:8002
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://localhost:11434}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "3000:3000"
+    networks:
+      - son1kverse
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "allowImportingTsExtensions": false,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "esModuleInterop": true,
+    "paths": {
+      "@core/*": ["./src/core/*"],
+      "@identity/*": ["./src/identity/*"],
+      "@memory/*": ["./src/memory/*"],
+      "@analysis/*": ["./src/analysis/*"],
+      "@orchestration/*": ["./src/orchestration/*"],
+      "@agents/*": ["./src/agents/*"],
+      "@providers/*": ["./src/providers/*"],
+      "@api/*": ["./src/api/*"],
+      "@storage/*": ["./src/storage/*"],
+      "@config": ["./src/config/index.ts"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "tests"]
+}

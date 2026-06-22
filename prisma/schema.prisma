@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String         @id @default(cuid())
+  email     String         @unique
+  alias     String         @unique
+  password  String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  profile   ArtistProfile?
+  sessions  Session[]
+
+  @@index([email])
+  @@index([alias])
+}
+
+model ArtistProfile {
+  id             String     @id @default(cuid())
+  userId         String     @unique
+  alias          String     @unique
+  genres         String
+  bpmRange       String
+  aesthetics     String
+  references     String
+  recurringWords String     @default("[]")
+  emotions       String     @default("[]")
+  narrative      String
+  vocalStyle     String?
+  branding       String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  artifacts      Artifact[]
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memories       Memory[]
+  sessions       Session[]
+
+  @@index([userId])
+  @@index([alias])
+}
+
+model Memory {
+  id        String        @id @default(cuid())
+  profileId String
+  type      String
+  content   String
+  context   String?
+  embedding String?
+  score     Float         @default(0.5)
+  tags      String?
+  sessionId String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  profile   ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@index([profileId, type])
+  @@index([score])
+}
+
+model Session {
+  id        String        @id @default(cuid())
+  userId    String
+  profileId String
+  metadata  String?
+  status    String        @default("active")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  artifacts Artifact[]
+  profile   ArtistProfile @relation(fields: [profileId], references: [id])
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([profileId])
+  @@index([status])
+}
+
+model Artifact {
+  id           String        @id @default(cuid())
+  profileId    String
+  sessionId    String?
+  type         String
+  content      String
+  agentUsed    String
+  modelUsed    String
+  providerUsed String
+  prompt       String
+  intent       String?
+  feedback     Float?
+  feedbackNote String?
+  createdAt    DateTime      @default(now())
+  session      Session?      @relation(fields: [sessionId], references: [id])
+  profile      ArtistProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
+  @@index([sessionId])
+  @@index([type])
+  @@index([feedback])
+}
